@@ -24,7 +24,9 @@ it('imports the old credentials and scope once, and makes a scenario available a
   writeFileSync(join(path, 'settings.json'), JSON.stringify({ appId: 'cli_demo', appSecret: 'private-demo', enabled: true, senderIds: ['ou_alice'], groups: [{ id: 'oc_team', observe: true }], knowledge: { enabled: true, targetUrl: 'https://example.feishu.cn/wiki/target', instructions: '按行业归类' } }))
   try {
     const old = importLegacy(store, path), prompts = new Prompts(store, () => 100000, () => [], () => true); importLegacyPrompts(prompts, old)
-    expect(storedCredentials(path)).toEqual({ appId: 'cli_demo', appSecret: 'private-demo' }); expect(statSync(join(path, 'feishu-credentials.json')).mode & 0o777).toBe(0o600)
+    expect(storedCredentials(path)).toEqual({ appId: 'cli_demo', appSecret: 'private-demo' })
+    // Windows has no POSIX permission bits (access is enforced through ACLs), so only POSIX can check the mode.
+    if (process.platform !== 'win32') expect(statSync(join(path, 'feishu-credentials.json')).mode & 0o777).toBe(0o600)
     expect(JSON.stringify(store.settings())).not.toContain('private-demo'); expect(store.settings().sources.feishu?.config.appId).toBe('cli_demo'); expect(prompts.current().config.skills.knowledge).toContain('按行业归类')
     expect(readFileSync(join(path, 'settings.json'), 'utf8')).toContain('private-demo')
   } finally { store.close() }

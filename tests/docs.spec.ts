@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
@@ -38,7 +38,7 @@ describe('public documentation and distribution', () => {
       const source = readFileSync(file, 'utf8')
       return [...source.matchAll(/\bfrom\s+['"](\.[^'"]+)['"]/g)].flatMap(match => {
         const target = resolve(dirname(file), match[1]!.split('?')[0]!)
-        return target.startsWith(ROOT + '/') && existsSync(target) ? [] : [`${file}: ${match[1]}`]
+        return (target === ROOT || target.startsWith(ROOT + sep)) && existsSync(target) ? [] : [`${file}: ${match[1]}`]
       })
     })
     expect(missing).toEqual([])
