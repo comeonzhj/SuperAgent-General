@@ -13,8 +13,22 @@ import { SetupError } from './setup.ts'
 
 const reason = (error: unknown): string => error instanceof Error ? error.message : String(error)
 const absolute = (description: string) => s.string().pattern(/^\//).description(`${description} Absolute path.`)
+/** Parsed configuration of the dsh-superagent entry. */
+export interface DeploymentConfig {
+  stateDir: string
+  promptMaxChars: Volatile<number>
+  admissionContextMaxPages: Volatile<number>
+  admissionContextTimeoutMs: Volatile<number>
+}
+/** Accepted configuration input: every field optional, unknown keys rejected at parse time by machineOf. */
+export interface DeploymentConfigInput extends Record<string, any> {
+  stateDir?: string | null
+  promptMaxChars?: number | null
+  admissionContextMaxPages?: number | null
+  admissionContextTimeoutMs?: number | null
+}
 /** Plugin configuration of the dsh-superagent entry. Volatile fields apply without a restart because dsh-superagent reads them on each use; changing `stateDir` remounts the plugin. */
-export const Config = s.object({
+export const Config: Schemastery<DeploymentConfigInput, DeploymentConfig> = s.object({
   stateDir: s.string().pattern(/^(\/|$)/).default(join(homedir(), '.dsh', 'superagent-general')).description('保存运行记录与任务文件的位置，留空使用默认目录。'),
   promptMaxChars: s.number().min(LIMITS.promptMaxChars.min).max(LIMITS.promptMaxChars.max).step(1).default(100000)
     .description('Largest saved prompt configuration, in characters.').volatile(),
@@ -23,7 +37,6 @@ export const Config = s.object({
   admissionContextTimeoutMs: s.number().min(LIMITS.admissionContextTimeoutMs.min).max(LIMITS.admissionContextTimeoutMs.max).step(1)
     .default(15000).description('Time limit of one context read during an assessment, in milliseconds.').volatile(),
 })
-export type DeploymentConfig = ReturnType<typeof Config>
 export interface Machine {
   stateDir: string
   promptMaxChars: Volatile<number>
