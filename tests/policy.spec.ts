@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SettingsSchema, assessmentOutcome, policyEffects, settingsPolicy, policyVersion, allowedSender, anyoneAllowed, type Settings } from '../src/policy.ts'
+import { SettingsSchema, assessmentOutcome, policyEffects, settingsPolicy, policyVersion, parseSettingsSnapshot, allowedSender, anyoneAllowed, type Settings } from '../src/policy.ts'
 import type { MandateBasis } from '../src/core/index.ts'
 import { migrateSettings } from '../src/app/migration.ts'
 import { SourceRegistry } from '../src/sources/registry.ts'
@@ -299,6 +299,17 @@ describe('assessment outcomes', () => {
     expect(settingsPolicy(auto, scope).admitsInferred(['unknown'])).toBe(false)
     expect(settingsPolicy(auto, scope).admitsInferred([])).toBe(false)
     expect(settingsPolicy(settings('observe'), scope).admitsInferred([enabled])).toBe(false)
+  })
+})
+
+describe('settings snapshot reading', () => {
+  it('keeps unknown keys from another version but still rejects any other invalid settings', () => {
+    const base = SettingsSchema.parse({})
+    expect(parseSettingsSnapshot({ ...base, executor: { ...base.executor, futureSwitch: true }, futureBlock: { on: true } }))
+      .toMatchObject({ executor: { futureSwitch: true }, futureBlock: { on: true } })
+    // Strictness only loosens for unrecognized keys: a wrong type still throws, alone and beside an unknown key.
+    expect(() => parseSettingsSnapshot({ executor: { maxWorkers: 'many' } })).toThrow()
+    expect(() => parseSettingsSnapshot({ executor: { ...base.executor, maxWorkers: 'many', futureSwitch: true } })).toThrow()
   })
 })
 
