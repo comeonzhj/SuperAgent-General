@@ -104,6 +104,32 @@ export const SettingsSchema = z.object({
   executor: ExecutorConfigSchema.default(() => ExecutorConfigSchema.parse({})),
 }).strict()
 export type Settings = z.infer<typeof SettingsSchema>
+/** Read the value at a Zod issue path in a raw or parsed settings object. */
+const atPath = (root: unknown, path: readonly PropertyKey[]): unknown =>
+  path.reduce<unknown>((node, key) => (node as Record<PropertyKey, unknown> | undefined)?.[key], root)
+/**
+ * Parse a settings snapshot another running version may have written: an HMR reload swaps the plugin in place, and an
+ * older build can meet a snapshot saved by a newer one. Keys this version does not know are kept on the result instead
+ * of rejecting the snapshot, so a later save writes them back unchanged; any other validation error still throws.
+ */
+export function parseSettingsSnapshot(value: unknown): Settings {
+  const parsed = SettingsSchema.safeParse(value)
+  if (parsed.success) return parsed.data
+  const unknown = parsed.error.issues.filter(issue => issue.code === 'unrecognized_keys')
+  if (unknown.length === 0 || unknown.length !== parsed.error.issues.length) throw parsed.error
+  const stripped = structuredClone(value)
+  for (const issue of unknown) {
+    const node = atPath(stripped, issue.path) as Record<PropertyKey, unknown> | undefined
+    for (const key of issue.keys) if (node) delete node[key]
+  }
+  const known = SettingsSchema.parse(stripped)
+  for (const issue of unknown) {
+    const source = atPath(value, issue.path) as Record<PropertyKey, unknown>
+    const target = atPath(known, issue.path) as Record<PropertyKey, unknown>
+    for (const key of issue.keys) target[key] = source[key]
+  }
+  return known
+}
 export type SettingsBlock = 'policy' | 'eval' | 'executor' | `source:${string}`
 export type SettingsSave = SettingsBlock | 'pause'
 export type SettingsOrigin = 'panel' | 'tool' | 'sync'

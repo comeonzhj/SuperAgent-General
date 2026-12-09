@@ -199,6 +199,26 @@ it('keeps the settings as versions: the current settings are the snapshot of the
   expect([store.get(KV.settings.revision), store.blockRevision('pause'), store.keys('settings').filter(name => name === 'settings')]).toEqual([2, 1, []])
   store.close()
 })
+it('keeps what another version wrote into the settings snapshot instead of failing to read it', () => {
+  const path = join(directory, 'orchestrator.sqlite')
+  const seeded = new Store(path)
+  // A newer build sharing the state directory: one executor field and one block this version does not know.
+  const base = SettingsSchema.parse({})
+  const newer = { ...base, executor: { ...base.executor, futureSwitch: true }, futureBlock: { on: true } }
+  seeded.set(KV.settings.version(1), { revision: 1, savedAt: '', source: 'panel', policyVersion: '', policyChanged: false, notified: [], settings: newer })
+  seeded.set(KV.settings.revision, 1)
+  seeded.close()
+  const store = new Store(path)
+  try {
+    // Reading no longer throws (the failed HMR reload), and the next save keeps the unknown keys.
+    expect((store.settings().executor as { futureSwitch?: boolean }).futureSwitch).toBe(true)
+    expect((store.settings() as { futureBlock?: unknown }).futureBlock).toEqual({ on: true })
+    store.saveSettings({ ...store.settings(), paused: true })
+    expect(store.settings().paused).toBe(true)
+    expect((store.settings().executor as { futureSwitch?: boolean }).futureSwitch).toBe(true)
+    expect((store.settings() as { futureBlock?: unknown }).futureBlock).toEqual({ on: true })
+  } finally { store.close() }
+})
 
 it('replaces a working-set column an earlier build defined otherwise, and drops one this version no longer has', () => {
   const path = join(directory, 'orchestrator.sqlite')
